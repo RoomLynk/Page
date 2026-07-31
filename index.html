@@ -1,0 +1,1636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Terminal Chat · roomlynk</title>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js">
+    </script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js">
+    </script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js">
+    </script>
+
+    <!-- React + ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js">
+    </script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js">
+    </script>
+
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js">
+    </script>
+
+    <style>
+        /* ===== TERMINAL STYLE ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #0b0b0b;
+            color: #b3ffb3;
+            font-family: 'Fira Code', 'Courier New', monospace;
+            height: 100vh;
+            overflow: hidden;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #161616;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2e8b57;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3cb371;
+        }
+        #root {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ===== HEADER ===== */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 24px;
+            background: #0f0f0f;
+            border-bottom: 1px solid #2a2a2a;
+            flex-shrink: 0;
+            min-height: 64px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+        .header-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #66ff99;
+            letter-spacing: 1px;
+            text-shadow: 0 0 8px rgba(102, 255, 153, 0.2);
+            flex-shrink: 0;
+        }
+        .header-title .cursor-blink {
+            display: inline-block;
+            width: 10px;
+            height: 20px;
+            background: #66ff99;
+            margin-left: 4px;
+            animation: blink 1s step-end infinite;
+            vertical-align: text-bottom;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* Room info in header */
+        .room-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            flex-wrap: wrap;
+        }
+        .header-roomname {
+            color: #7ec8a0;
+            font-size: 14px;
+            background: #1a1a1a;
+            padding: 4px 14px;
+            border-radius: 20px;
+            border: 1px solid #2a4a3a;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex-shrink: 1;
+        }
+        .header-room-code {
+            font-size: 11px;
+            color: #3a6a5a;
+            letter-spacing: 0.5px;
+            flex-shrink: 0;
+        }
+        .header-admin-badge {
+            font-size: 10px;
+            background: #1a2a22;
+            color: #66cc99;
+            padding: 2px 10px;
+            border-radius: 12px;
+            border: 1px solid #2a4a3a;
+            flex-shrink: 0;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        /* Buttons */
+        .btn {
+            background: transparent;
+            border: 1px solid #2e8b57;
+            color: #b3ffb3;
+            padding: 6px 18px;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+            letter-spacing: 0.3px;
+        }
+        .btn:hover {
+            background: #1a3a2a;
+            border-color: #3cb371;
+            box-shadow: 0 0 12px rgba(60, 179, 113, 0.15);
+        }
+        .btn-danger {
+            border-color: #8b2e2e;
+            color: #ff8a8a;
+        }
+        .btn-danger:hover {
+            background: #3a1a1a;
+            border-color: #cc5555;
+            box-shadow: 0 0 12px rgba(204, 85, 85, 0.15);
+        }
+        .btn-primary {
+            border-color: #2e8b57;
+            background: #1a2a1a;
+        }
+        .btn-primary:hover {
+            background: #2a4a3a;
+        }
+        .btn-sm {
+            padding: 4px 12px;
+            font-size: 12px;
+        }
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            box-shadow: none !important;
+        }
+
+        /* Welcome Screen */
+        .welcome-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+        }
+        .welcome-container h1 {
+            font-size: 48px;
+            color: #66ff99;
+            text-shadow: 0 0 40px rgba(102, 255, 153, 0.3);
+            letter-spacing: 4px;
+            margin-bottom: 12px;
+        }
+        .welcome-container .sub {
+            font-size: 16px;
+            color: #5a8a7a;
+            margin-bottom: 40px;
+        }
+        .welcome-container .btn-enter {
+            font-size: 22px;
+            padding: 16px 48px;
+            border-color: #66ff99;
+            color: #66ff99;
+            background: rgba(102, 255, 153, 0.05);
+            box-shadow: 0 0 30px rgba(102, 255, 153, 0.1);
+            transition: all 0.3s;
+            cursor: pointer;
+            border-radius: 8px;
+            font-family: 'Fira Code', monospace;
+        }
+        .welcome-container .btn-enter:hover {
+            background: rgba(102, 255, 153, 0.15);
+            box-shadow: 0 0 50px rgba(102, 255, 153, 0.2);
+            transform: scale(1.05);
+        }
+
+        /* Dashboard */
+        .dashboard {
+            flex: 1;
+            padding: 32px 24px 24px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+        .dashboard-empty {
+            text-align: center;
+            margin-top: 80px;
+            color: #4a6a5a;
+        }
+        .dashboard-empty .big-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+        .dashboard-empty p {
+            font-size: 16px;
+            letter-spacing: 0.5px;
+        }
+        .dashboard-empty .hint {
+            font-size: 13px;
+            color: #3a5a4a;
+            margin-top: 8px;
+        }
+        .room-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 16px;
+            margin-top: 8px;
+        }
+        .room-card {
+            background: #111;
+            border: 1px solid #2a2a2a;
+            border-radius: 8px;
+            padding: 18px 20px;
+            cursor: pointer;
+            transition: all 0.25s;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            position: relative;
+        }
+        .room-card:hover {
+            border-color: #3cb371;
+            background: #161f1a;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+        }
+        .room-card .room-name {
+            font-size: 16px;
+            font-weight: 600;
+            color: #66ff99;
+        }
+        .room-card .room-code {
+            font-size: 13px;
+            color: #5a8a7a;
+            letter-spacing: 1px;
+            background: #1a1a1a;
+            padding: 2px 10px;
+            border-radius: 12px;
+            display: inline-block;
+            align-self: flex-start;
+            border: 1px solid #2a3a32;
+        }
+        .room-card .room-meta {
+            font-size: 12px;
+            color: #4a6a5a;
+            margin-top: 4px;
+        }
+        .room-card .room-leave-btn {
+            margin-top: 8px;
+            align-self: flex-start;
+            font-size: 11px;
+            padding: 2px 14px;
+            border-color: #4a3a3a;
+            color: #8a7a7a;
+        }
+        .room-card .room-leave-btn:hover {
+            border-color: #8a4a4a;
+            color: #ff8a8a;
+            background: #1a0f0f;
+        }
+
+        /* Chat */
+        .chat-room {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .chat-messages {
+            flex: 1;
+            padding: 16px 24px 8px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            background: #0a0a0a;
+        }
+        .message {
+            padding: 6px 14px;
+            border-radius: 4px;
+            max-width: 80%;
+            word-wrap: break-word;
+            line-height: 1.5;
+            font-size: 14px;
+            animation: msgIn 0.2s ease;
+        }
+        @keyframes msgIn {
+            0% { opacity: 0; transform: translateY(6px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        .message-mine {
+            align-self: flex-end;
+            background: #1a2a22;
+            border: 1px solid #2a4a3a;
+            color: #b3ffd3;
+        }
+        .message-other {
+            align-self: flex-start;
+            background: #141414;
+            border: 1px solid #2a2a2a;
+            color: #cce6cc;
+        }
+        .message .msg-sender {
+            font-size: 11px;
+            color: #5a9a7a;
+            font-weight: 600;
+            margin-bottom: 2px;
+        }
+        .message .msg-text {
+            font-size: 14px;
+        }
+        .message .msg-time {
+            font-size: 10px;
+            color: #3a5a4a;
+            margin-top: 2px;
+            text-align: right;
+        }
+        .chat-input-area {
+            display: flex;
+            gap: 10px;
+            padding: 12px 24px 16px;
+            border-top: 1px solid #1a1a1a;
+            background: #0d0d0d;
+            flex-shrink: 0;
+        }
+        .chat-input-area input {
+            flex: 1;
+            background: #141414;
+            border: 1px solid #2a2a2a;
+            color: #b3ffb3;
+            padding: 10px 16px;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 14px;
+            outline: none;
+            transition: 0.2s;
+        }
+        .chat-input-area input:focus {
+            border-color: #3cb371;
+            box-shadow: 0 0 16px rgba(60, 179, 113, 0.08);
+            background: #111;
+        }
+        .chat-input-area input::placeholder {
+            color: #3a5a4a;
+        }
+        .chat-input-area .btn {
+            padding: 10px 28px;
+            font-size: 14px;
+        }
+
+        /* Modals */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+            animation: fadeIn 0.2s ease;
+        }
+        @keyframes fadeIn {
+            0% { opacity: 0; }
+            100% { opacity: 1; }
+        }
+        .modal {
+            background: #121212;
+            border: 1px solid #2a3a32;
+            border-radius: 12px;
+            padding: 32px 40px;
+            max-width: 440px;
+            width: 100%;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.8);
+            animation: modalPop 0.25s ease;
+        }
+        @keyframes modalPop {
+            0% { transform: scale(0.94); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .modal h2 {
+            font-size: 18px;
+            color: #66ff99;
+            margin-bottom: 6px;
+            letter-spacing: 0.5px;
+        }
+        .modal .sub {
+            font-size: 13px;
+            color: #5a8a7a;
+            margin-bottom: 20px;
+        }
+        .modal label {
+            display: block;
+            font-size: 13px;
+            color: #7a9a8a;
+            margin-bottom: 4px;
+            letter-spacing: 0.3px;
+        }
+        .modal input {
+            width: 100%;
+            background: #161616;
+            border: 1px solid #2a2a2a;
+            color: #b3ffb3;
+            padding: 10px 14px;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 14px;
+            outline: none;
+            transition: 0.2s;
+            margin-bottom: 14px;
+        }
+        .modal input:focus {
+            border-color: #3cb371;
+            box-shadow: 0 0 16px rgba(60, 179, 113, 0.06);
+        }
+        .modal .modal-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 8px;
+            justify-content: flex-end;
+        }
+        .modal .modal-actions .btn {
+            padding: 8px 24px;
+            font-size: 13px;
+        }
+        .modal .code-display {
+            background: #0a0a0a;
+            border: 1px solid #2a4a3a;
+            border-radius: 6px;
+            padding: 16px;
+            text-align: center;
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: 4px;
+            color: #66ff99;
+            margin: 10px 0 16px;
+            font-family: 'Fira Code', monospace;
+            text-shadow: 0 0 20px rgba(102, 255, 153, 0.1);
+        }
+        .modal .code-display small {
+            font-size: 12px;
+            color: #4a6a5a;
+            font-weight: 400;
+            letter-spacing: 1px;
+            display: block;
+            margin-top: 4px;
+        }
+        .modal .error-msg {
+            color: #ff6b6b;
+            font-size: 13px;
+            margin: -6px 0 12px;
+            background: #1a0a0a;
+            padding: 4px 12px;
+            border-radius: 4px;
+            border-left: 3px solid #ff6b6b;
+        }
+
+        /* Auth */
+        .auth-container {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+        .auth-box {
+            background: #111;
+            border: 1px solid #2a3a32;
+            border-radius: 12px;
+            padding: 40px 36px;
+            max-width: 400px;
+            width: 100%;
+        }
+        .auth-box h1 {
+            font-size: 22px;
+            color: #66ff99;
+            margin-bottom: 4px;
+            letter-spacing: 1px;
+        }
+        .auth-box .sub {
+            font-size: 13px;
+            color: #5a8a7a;
+            margin-bottom: 24px;
+        }
+        .auth-box .input-group {
+            margin-bottom: 14px;
+        }
+        .auth-box label {
+            display: block;
+            font-size: 13px;
+            color: #7a9a8a;
+            margin-bottom: 4px;
+        }
+        .auth-box input {
+            width: 100%;
+            background: #161616;
+            border: 1px solid #2a2a2a;
+            color: #b3ffb3;
+            padding: 10px 14px;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 14px;
+            outline: none;
+            transition: 0.2s;
+        }
+        .auth-box input:focus {
+            border-color: #3cb371;
+            box-shadow: 0 0 16px rgba(60, 179, 113, 0.06);
+        }
+        .auth-box .auth-error {
+            color: #ff6b6b;
+            font-size: 13px;
+            margin: 8px 0 12px;
+            background: #1a0a0a;
+            padding: 4px 12px;
+            border-radius: 4px;
+            border-left: 3px solid #ff6b6b;
+        }
+        .auth-box .auth-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 6px;
+        }
+        .auth-box .auth-actions .btn {
+            width: 100%;
+            padding: 10px;
+            font-size: 14px;
+            text-align: center;
+        }
+        .auth-box .auth-toggle {
+            margin-top: 16px;
+            text-align: center;
+            font-size: 13px;
+            color: #4a6a5a;
+        }
+        .auth-box .auth-toggle span {
+            color: #66ff99;
+            cursor: pointer;
+            text-decoration: underline;
+        }
+        .auth-box .auth-toggle span:hover {
+            color: #88ffbb;
+        }
+
+        /* Responsive */
+        @media (max-width: 640px) {
+            .header {
+                padding: 10px 16px;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 6px;
+            }
+            .header-left {
+                flex-wrap: wrap;
+            }
+            .header-actions {
+                justify-content: flex-start;
+            }
+            .dashboard {
+                padding: 16px;
+            }
+            .room-grid {
+                grid-template-columns: 1fr;
+            }
+            .chat-messages {
+                padding: 12px 14px 6px;
+            }
+            .chat-input-area {
+                padding: 10px 14px 14px;
+                flex-wrap: wrap;
+            }
+            .chat-input-area input {
+                min-width: 100%;
+            }
+            .modal {
+                padding: 24px 20px;
+            }
+            .message {
+                max-width: 92%;
+            }
+            .header-roomname {
+                max-width: 140px;
+                font-size: 12px;
+            }
+            .auth-box {
+                padding: 24px 20px;
+            }
+            .welcome-container h1 {
+                font-size: 32px;
+            }
+            .welcome-container .btn-enter {
+                font-size: 18px;
+                padding: 14px 32px;
+            }
+        }
+        .chat-messages::-webkit-scrollbar {
+            width: 4px;
+        }
+        .chat-messages::-webkit-scrollbar-track {
+            background: #0a0a0a;
+        }
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: #2a4a3a;
+            border-radius: 4px;
+        }
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useCallback, createContext, useContext } = React;
+
+        // ============================================================
+        //  1.  FIREBASE CONFIG  (replace with your own)
+        // ============================================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyB1lZWLBv3T5gAyh4l-NNVZwd7X9ZDLv1Y",
+  authDomain: "roomlink-f98af.firebaseapp.com",
+  projectId: "roomlink-f98af",
+  storageBucket: "roomlink-f98af.firebasestorage.app",
+  messagingSenderId: "291806339540",
+  appId: "1:291806339540:web:9520eb1042866e92fff641",
+  measurementId: "G-RCP7ZCDK3K"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+        db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+
+        // ============================================================
+        //  2.  UTILITY
+        // ============================================================
+        function generateRoomCode() {
+            const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+            const y1 = letters[Math.floor(Math.random() * 26)];
+            const y2 = letters[Math.floor(Math.random() * 26)];
+            const x = String(Math.floor(1000 + Math.random() * 9000));
+            const z = letters[Math.floor(Math.random() * 26)];
+            return `${y1}${y2}-${x}-${z}`;
+        }
+        function isValidRoomCode(code) {
+            return /^[A-Z]{2}-\d{4}-[A-Z]$/.test(code);
+        }
+
+        // ============================================================
+        //  3.  CONTEXT
+        // ============================================================
+        const AppContext = createContext(null);
+
+        function AppProvider({ children }) {
+            const [user, setUser] = useState(null);
+            const [username, setUsername] = useState('');
+            const [rooms, setRooms] = useState([]);
+            const [loading, setLoading] = useState(true);
+            const [authReady, setAuthReady] = useState(false);
+
+            useEffect(() => {
+                const unsubscribe = auth.onAuthStateChanged(async (firebaseUser) => {
+                    setAuthReady(true);
+                    if (firebaseUser) {
+                        setUser(firebaseUser);
+                        try {
+                            const doc = await db.collection('users').doc(firebaseUser.uid).get();
+                            if (doc.exists) {
+                                setUsername(doc.data().username || 'user');
+                            } else {
+                                setUsername('user');
+                            }
+                        } catch (err) {
+                            console.error('Error fetching username:', err);
+                            setUsername('user');
+                        }
+                    } else {
+                        setUser(null);
+                        setUsername('');
+                    }
+                    setLoading(false);
+                });
+                return () => unsubscribe();
+            }, []);
+
+            const fetchRooms = useCallback(async () => {
+                if (!user) {
+                    setRooms([]);
+                    return;
+                }
+                try {
+                    const snapshot = await db.collection('rooms')
+                        .where('memberIds', 'array-contains', user.uid)
+                        .get();
+                    const roomList = [];
+                    snapshot.forEach(doc => {
+                        const data = doc.data();
+                        roomList.push({
+                            id: doc.id,
+                            ...data,
+                            memberIds: data.memberIds || [],
+                        });
+                    });
+                    setRooms(roomList);
+                } catch (err) {
+                    console.error('fetchRooms error:', err);
+                } finally {
+                    setLoading(false);
+                }
+            }, [user]);
+
+            useEffect(() => {
+                if (user) {
+                    fetchRooms();
+                } else {
+                    setRooms([]);
+                }
+            }, [user, fetchRooms]);
+
+            const value = {
+                user,
+                username,
+                setUsername,
+                rooms,
+                setRooms,
+                fetchRooms,
+                loading,
+                authReady
+            };
+            return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+        }
+
+        function useApp() {
+            return useContext(AppContext);
+        }
+
+        // ============================================================
+        //  4.  HOOKS
+        // ============================================================
+        function useMessages(roomId) {
+            const [messages, setMessages] = useState([]);
+            useEffect(() => {
+                if (!roomId) return;
+                const unsubscribe = db.collection('rooms')
+                    .doc(roomId)
+                    .collection('messages')
+                    .orderBy('timestamp', 'asc')
+                    .onSnapshot((snapshot) => {
+                        const msgs = [];
+                        snapshot.forEach(doc => {
+                            msgs.push({ id: doc.id, ...doc.data() });
+                        });
+                        setMessages(msgs);
+                    }, (err) => {
+                        console.error('messages listener error:', err);
+                    });
+                return () => unsubscribe();
+            }, [roomId]);
+
+            const sendMessage = useCallback(async (text, senderName) => {
+                if (!roomId || !text.trim()) return;
+                try {
+                    await db.collection('rooms')
+                        .doc(roomId)
+                        .collection('messages')
+                        .add({
+                            senderId: auth.currentUser?.uid || 'unknown',
+                            senderName: senderName || 'anonymous',
+                            text: text.trim(),
+                            timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                } catch (err) {
+                    console.error('sendMessage error:', err);
+                }
+            }, [roomId]);
+            return { messages, sendMessage };
+        }
+
+        // ============================================================
+        //  5.  FULLSCREEN HOOK
+        // ============================================================
+        function useFullscreen() {
+            const [isFullscreen, setIsFullscreen] = useState(!!document.fullscreenElement);
+
+            const toggleFullscreen = useCallback(() => {
+                if (document.fullscreenElement) {
+                    if (document.exitFullscreen) {
+                        document.exitFullscreen();
+                        setIsFullscreen(false);
+                    } else if (document.webkitExitFullscreen) {
+                        document.webkitExitFullscreen();
+                        setIsFullscreen(false);
+                    }
+                } else {
+                    const el = document.documentElement;
+                    if (el.requestFullscreen) {
+                        el.requestFullscreen();
+                        setIsFullscreen(true);
+                    } else if (el.webkitRequestFullscreen) {
+                        el.webkitRequestFullscreen();
+                        setIsFullscreen(true);
+                    }
+                }
+            }, []);
+
+            useEffect(() => {
+                const onFullscreenChange = () => {
+                    setIsFullscreen(!!document.fullscreenElement);
+                };
+                document.addEventListener('fullscreenchange', onFullscreenChange);
+                document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+                return () => {
+                    document.removeEventListener('fullscreenchange', onFullscreenChange);
+                    document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
+                };
+            }, []);
+
+            return { isFullscreen, toggleFullscreen };
+        }
+
+        // ============================================================
+        //  6.  COMPONENTS
+        // ============================================================
+        function WelcomeScreen({ onEnter }) {
+            return (
+                <div className="welcome-container">
+                    <h1>⟫ welcome</h1>
+                    <p className="sub">terminal chat · roomlynk</p>
+                    <button className="btn-enter" onClick={onEnter}>
+                        [ enter ]
+                    </button>
+                </div>
+            );
+        }
+
+        function CreateRoomModal({ onClose, onCreated }) {
+            const [roomName, setRoomName] = useState('');
+            const [generatedCode, setGeneratedCode] = useState('');
+            const [error, setError] = useState('');
+            const [loading, setLoading] = useState(false);
+            const { user, username } = useApp();
+
+            useEffect(() => {
+                setGeneratedCode(generateRoomCode());
+            }, []);
+
+            const handleCreate = async () => {
+                if (!roomName.trim()) {
+                    setError('Please enter a room name.');
+                    return;
+                }
+                setError('');
+                setLoading(true);
+                try {
+                    const code = generatedCode;
+                    const roomRef = db.collection('rooms').doc(code);
+                    const doc = await roomRef.get();
+                    if (doc.exists) {
+                        setError('Code collision, please try again.');
+                        setGeneratedCode(generateRoomCode());
+                        setLoading(false);
+                        return;
+                    }
+                    await roomRef.set({
+                        roomName: roomName.trim(),
+                        adminId: user.uid,
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        memberIds: [user.uid],
+                    });
+                    await roomRef.collection('messages').add({
+                        senderId: 'system',
+                        senderName: 'system',
+                        text: `🏁 Room created by ${username || 'admin'}`,
+                        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    onCreated(code);
+                } catch (err) {
+                    console.error('create room error:', err);
+                    setError('Failed to create room. Please try again.');
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const regenerateCode = () => {
+                setGeneratedCode(generateRoomCode());
+                setError('');
+            };
+
+            return (
+                <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+                    <div className="modal">
+                        <h2>⟫ create chat room</h2>
+                        <p className="sub">set a name and share the code with others</p>
+                        <label>room name</label>
+                        <input
+                            type="text"
+                            value={roomName}
+                            onChange={(e) => setRoomName(e.target.value)}
+                            placeholder="e.g. squad-hq"
+                            autoFocus
+                            onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
+                        />
+                        <label>room code (unique)</label>
+                        <div className="code-display" onClick={regenerateCode} style={{ cursor: 'pointer' }}>
+                            {generatedCode}
+                            <small>click to regenerate</small>
+                        </div>
+                        {error && <div className="error-msg">{error}</div>}
+                        <div className="modal-actions">
+                            <button className="btn" onClick={onClose}>cancel</button>
+                            <button className="btn btn-primary" onClick={handleCreate} disabled={loading}>
+                                {loading ? 'creating…' : 'create room'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function JoinRoomModal({ onClose, onJoined }) {
+            const [code, setCode] = useState('');
+            const [error, setError] = useState('');
+            const [loading, setLoading] = useState(false);
+            const { user, username } = useApp();
+
+            const handleJoin = async () => {
+                const trimmed = code.trim().toUpperCase();
+                if (!isValidRoomCode(trimmed)) {
+                    setError('Invalid format. Use YY-XXXX-Z (e.g. AB-1234-C)');
+                    return;
+                }
+                setError('');
+                setLoading(true);
+                try {
+                    const roomRef = db.collection('rooms').doc(trimmed);
+                    const doc = await roomRef.get();
+                    if (!doc.exists) {
+                        setError('Room not found. Check the code.');
+                        setLoading(false);
+                        return;
+                    }
+                    const data = doc.data();
+                    const memberIds = data.memberIds || [];
+                    if (memberIds.includes(user.uid)) {
+                        onJoined(trimmed);
+                        return;
+                    }
+                    memberIds.push(user.uid);
+                    await roomRef.update({ memberIds });
+                    await roomRef.collection('messages').add({
+                        senderId: 'system',
+                        senderName: 'system',
+                        text: `👋 ${username || 'guest'} joined the room`,
+                        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    onJoined(trimmed);
+                } catch (err) {
+                    console.error('join room error:', err);
+                    setError('Failed to join. Please try again.');
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            return (
+                <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+                    <div className="modal">
+                        <h2>⟫ join chat room</h2>
+                        <p className="sub">enter the unique room code</p>
+                        <label>room code</label>
+                        <input
+                            type="text"
+                            value={code}
+                            onChange={(e) => setCode(e.target.value.toUpperCase())}
+                            placeholder="e.g. AB-1234-C"
+                            autoFocus
+                            onKeyDown={(e) => e.key === 'Enter' && handleJoin()}
+                        />
+                        {error && <div className="error-msg">{error}</div>}
+                        <div className="modal-actions">
+                            <button className="btn" onClick={onClose}>cancel</button>
+                            <button className="btn btn-primary" onClick={handleJoin} disabled={loading}>
+                                {loading ? 'joining…' : 'join room'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function MessageList({ messages, userId }) {
+            const bottomRef = useRef(null);
+            useEffect(() => {
+                bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+            }, [messages]);
+            if (messages.length === 0) {
+                return (
+                    <div className="dashboard-empty" style={{ marginTop: 40 }}>
+                        <p style={{ color: '#3a5a4a' }}>┃ no messages yet</p>
+                        <p className="hint">be the first to say something</p>
+                    </div>
+                );
+            }
+            return (
+                <>
+                    {messages.map((msg) => {
+                        const isMine = msg.senderId === userId;
+                        const isSystem = msg.senderId === 'system';
+                        const senderName = isSystem ? 'system' : (msg.senderName || 'unknown');
+                        const time = msg.timestamp?.toDate?.() || new Date();
+                        const timeStr = time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                        if (isSystem) {
+                            return (
+                                <div key={msg.id} style={{
+                                    textAlign: 'center',
+                                    fontSize: '12px',
+                                    color: '#4a6a5a',
+                                    padding: '4px 0',
+                                    fontStyle: 'italic'
+                                }}>
+                                    {msg.text}
+                                </div>
+                            );
+                        }
+                        return (
+                            <div key={msg.id} className={`message ${isMine ? 'message-mine' : 'message-other'}`}>
+                                <div className="msg-sender">{isMine ? 'you' : senderName}</div>
+                                <div className="msg-text">{msg.text}</div>
+                                <div className="msg-time">{timeStr}</div>
+                            </div>
+                        );
+                    })}
+                    <div ref={bottomRef} />
+                </>
+            );
+        }
+
+        function ChatRoomView({ roomId, onBack }) {
+            const { user, username, rooms, fetchRooms } = useApp();
+            const [inputText, setInputText] = useState('');
+            const [roomData, setRoomData] = useState(null);
+            const [loading, setLoading] = useState(true);
+
+            const { messages, sendMessage } = useMessages(roomId);
+
+            useEffect(() => {
+                if (!roomId) return;
+                const unsub = db.collection('rooms').doc(roomId).onSnapshot((doc) => {
+                    if (doc.exists) {
+                        const data = doc.data();
+                        setRoomData({
+                            id: doc.id,
+                            ...data,
+                            memberIds: data.memberIds || [],
+                        });
+                    }
+                    setLoading(false);
+                }, (err) => {
+                    console.error('room data listener error:', err);
+                    setLoading(false);
+                });
+                return () => unsub();
+            }, [roomId]);
+
+            const handleSend = async () => {
+                if (!inputText.trim() || !username) return;
+                await sendMessage(inputText.trim(), username);
+                setInputText('');
+            };
+
+            const handleKeyDown = (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSend();
+                }
+            };
+
+            const handleLeave = async () => {
+                if (!window.confirm(`Leave "${roomData?.roomName || 'this room'}"?`)) return;
+                try {
+                    const roomRef = db.collection('rooms').doc(roomId);
+                    const doc = await roomRef.get();
+                    const data = doc.data();
+                    let memberIds = data.memberIds || [];
+                    memberIds = memberIds.filter(id => id !== user.uid);
+                    await roomRef.update({ memberIds });
+                    await roomRef.collection('messages').add({
+                        senderId: 'system',
+                        senderName: 'system',
+                        text: `👋 ${username || 'someone'} left the room`,
+                        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    fetchRooms();
+                    onBack();
+                } catch (err) {
+                    console.error('leave error:', err);
+                }
+            };
+
+            const handleDelete = async () => {
+                if (!window.confirm(`⚠️ Delete "${roomData?.roomName || 'this room'}" permanently? This cannot be undone.`)) return;
+                try {
+                    const messagesRef = db.collection('rooms').doc(roomId).collection('messages');
+                    const snapshot = await messagesRef.get();
+                    const batch = db.batch();
+                    snapshot.forEach(doc => batch.delete(doc.ref));
+                    await batch.commit();
+                    await db.collection('rooms').doc(roomId).delete();
+                    fetchRooms();
+                    onBack();
+                } catch (err) {
+                    console.error('delete room error:', err);
+                }
+            };
+
+            const isAdmin = roomData?.adminId === user?.uid;
+
+            if (loading) {
+                return (
+                    <div className="dashboard" style={{ justifyContent: 'center', alignItems: 'center' }}>
+                        <p style={{ color: '#4a6a5a' }}>loading room…</p>
+                    </div>
+                );
+            }
+            if (!roomData) {
+                return (
+                    <div className="dashboard" style={{ justifyContent: 'center', alignItems: 'center' }}>
+                        <p style={{ color: '#6a4a4a' }}>room not found</p>
+                        <button className="btn" onClick={onBack}>go back</button>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="chat-room">
+                    <div className="header" style={{ borderBottom: '1px solid #1a2a22' }}>
+                        <div className="header-left">
+                            <button className="btn btn-sm" onClick={onBack}>back</button>
+                            <div className="room-info">
+                                <span className="header-roomname" title={roomData.roomName}>
+                                    {roomData.roomName}
+                                </span>
+                                <span className="header-room-code">#{roomId}</span>
+                                {isAdmin && (
+                                    <span className="header-admin-badge">admin</span>
+                                )}
+                            </div>
+                        </div>
+                        <div className="header-actions">
+                            {isAdmin && (
+                                <button className="btn btn-danger btn-sm" onClick={handleDelete}>
+                                    delete room
+                                </button>
+                            )}
+                            <button className="btn btn-sm" onClick={handleLeave} style={{ borderColor: '#4a3a3a' }}>
+                                leave
+                            </button>
+                        </div>
+                    </div>
+                    <div className="chat-messages">
+                        <MessageList messages={messages} userId={user?.uid} />
+                    </div>
+                    <div className="chat-input-area">
+                        <input
+                            type="text"
+                            value={inputText}
+                            onChange={(e) => setInputText(e.target.value)}
+                            onKeyDown={handleKeyDown}
+                            placeholder={username ? `message as ${username}…` : 'set username first…'}
+                            disabled={!username}
+                        />
+                        <button className="btn btn-primary" onClick={handleSend} disabled={!username || !inputText.trim()}>
+                            send
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        function Dashboard({ onEnterRoom, onCreateRoom, onJoinRoom }) {
+            const { user, username, setUsername, rooms, fetchRooms } = useApp();
+            const [showNameModal, setShowNameModal] = useState(false);
+            const [tempName, setTempName] = useState(username);
+
+            useEffect(() => {
+                fetchRooms();
+            }, []);
+
+            const handleLeaveRoom = async (roomId, roomName, e) => {
+                e.stopPropagation();
+                if (!window.confirm(`Leave "${roomName}"?`)) return;
+                try {
+                    const roomRef = db.collection('rooms').doc(roomId);
+                    const doc = await roomRef.get();
+                    const data = doc.data();
+                    let memberIds = data.memberIds || [];
+                    memberIds = memberIds.filter(id => id !== user.uid);
+                    await roomRef.update({ memberIds });
+                    await roomRef.collection('messages').add({
+                        senderId: 'system',
+                        senderName: 'system',
+                        text: `👋 ${username || 'someone'} left the room`,
+                        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    fetchRooms();
+                } catch (err) {
+                    console.error('leave error:', err);
+                }
+            };
+
+            const handleDeleteRoom = async (roomId, roomName, e) => {
+                e.stopPropagation();
+                if (!window.confirm(`⚠️ Delete "${roomName}" permanently? This cannot be undone.`)) return;
+                try {
+                    const messagesRef = db.collection('rooms').doc(roomId).collection('messages');
+                    const snapshot = await messagesRef.get();
+                    const batch = db.batch();
+                    snapshot.forEach(doc => batch.delete(doc.ref));
+                    await batch.commit();
+                    await db.collection('rooms').doc(roomId).delete();
+                    fetchRooms();
+                } catch (err) {
+                    console.error('delete error:', err);
+                }
+            };
+
+            const handleNameUpdate = async () => {
+                const trimmed = tempName.trim();
+                if (trimmed && trimmed.length >= 2) {
+                    try {
+                        await db.collection('users').doc(user.uid).set({ username: trimmed }, { merge: true });
+                        setUsername(trimmed);
+                        setShowNameModal(false);
+                    } catch (err) {
+                        console.error('update username error:', err);
+                    }
+                }
+            };
+
+            return (
+                <div className="dashboard">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
+                        <div>
+                            <span style={{ color: '#4a6a5a', fontSize: '13px' }}>user: </span>
+                            <span style={{ color: '#66ff99', fontWeight: 600 }}>{username}</span>
+                            <button
+                                className="btn btn-sm"
+                                style={{ marginLeft: 10, borderColor: '#2a3a32', fontSize: '11px' }}
+                                onClick={() => { setTempName(username);
+                                    setShowNameModal(true); }}
+                            >
+                                change
+                            </button>
+                        </div>
+                    </div>
+
+                    {rooms.length === 0 ? (
+                        <div className="dashboard-empty">
+                            <div className="big-icon">⌨</div>
+                            <p>no rooms yet</p>
+                            <p className="hint">create a new room or join an existing one</p>
+                        </div>
+                    ) : (
+                        <div className="room-grid">
+                            {rooms.map((room) => {
+                                const isAdmin = room.adminId === user?.uid;
+                                const memberCount = (room.memberIds || []).length;
+                                return (
+                                    <div key={room.id} className="room-card" onClick={() => onEnterRoom(room.id)}>
+                                        <div className="room-name">{room.roomName}</div>
+                                        <div className="room-code">{room.id}</div>
+                                        <div className="room-meta">
+                                            {memberCount} member{memberCount !== 1 ? 's' : ''}
+                                            {isAdmin && <span style={{ marginLeft: 12, color: '#66cc99' }}>⚑ admin</span>}
+                                        </div>
+                                        <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+                                            <button
+                                                className="btn btn-sm room-leave-btn"
+                                                onClick={(e) => handleLeaveRoom(room.id, room.roomName, e)}
+                                            >
+                                                leave
+                                            </button>
+                                            {isAdmin && (
+                                                <button
+                                                    className="btn btn-sm room-leave-btn"
+                                                    style={{ borderColor: '#6a2a2a', color: '#ff6a6a' }}
+                                                    onClick={(e) => handleDeleteRoom(room.id, room.roomName, e)}
+                                                >
+                                                    delete
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+
+                    {showNameModal && (
+                        <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) setShowNameModal(false); }}>
+                            <div className="modal">
+                                <h2>⟫ change username</h2>
+                                <p className="sub">this is your global display name used in all rooms</p>
+                                <label>new username</label>
+                                <input
+                                    type="text"
+                                    value={tempName}
+                                    onChange={(e) => setTempName(e.target.value)}
+                                    autoFocus
+                                    onKeyDown={(e) => e.key === 'Enter' && handleNameUpdate()}
+                                />
+                                <div className="modal-actions">
+                                    <button className="btn" onClick={() => setShowNameModal(false)}>cancel</button>
+                                    <button className="btn btn-primary" onClick={handleNameUpdate}>update</button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function AuthScreen() {
+            const [isLogin, setIsLogin] = useState(true);
+            const [email, setEmail] = useState('');
+            const [password, setPassword] = useState('');
+            const [usernameReg, setUsernameReg] = useState('');
+            const [error, setError] = useState('');
+            const [loading, setLoading] = useState(false);
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setError('');
+                setLoading(true);
+                try {
+                    if (isLogin) {
+                        await auth.signInWithEmailAndPassword(email, password);
+                    } else {
+                        if (!usernameReg.trim() || usernameReg.trim().length < 2) {
+                            setError('Please enter a username (min 2 characters).');
+                            setLoading(false);
+                            return;
+                        }
+                        const credential = await auth.createUserWithEmailAndPassword(email, password);
+                        await db.collection('users').doc(credential.user.uid).set({
+                            username: usernameReg.trim()
+                        });
+                    }
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            return (
+                <div className="auth-container">
+                    <div className="auth-box">
+                        <h1>{isLogin ? '⟫ login' : '⟫ register'}</h1>
+                        <p className="sub">{isLogin ? 'sign in to your account' : 'create a new account'}</p>
+                        <form onSubmit={handleSubmit}>
+                            {!isLogin && (
+                                <div className="input-group">
+                                    <label>username</label>
+                                    <input
+                                        type="text"
+                                        value={usernameReg}
+                                        onChange={(e) => setUsernameReg(e.target.value)}
+                                        placeholder="choose a name"
+                                        required
+                                    />
+                                </div>
+                            )}
+                            <div className="input-group">
+                                <label>email</label>
+                                <input
+                                    type="email"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                    placeholder="you@example.com"
+                                    required
+                                />
+                            </div>
+                            <div className="input-group">
+                                <label>password</label>
+                                <input
+                                    type="password"
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    placeholder="••••••••"
+                                    required
+                                    minLength="6"
+                                />
+                            </div>
+                            {error && <div className="auth-error">{error}</div>}
+                            <div className="auth-actions">
+                                <button type="submit" className="btn btn-primary" disabled={loading}>
+                                    {loading ? '…' : (isLogin ? 'login' : 'register')}
+                                </button>
+                            </div>
+                        </form>
+                        <div className="auth-toggle">
+                            {isLogin ? "Don't have an account? " : "Already have an account? "}
+                            <span onClick={() => { setIsLogin(!isLogin);
+                                setError(''); }}>{isLogin ? 'register' : 'login'}</span>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // ---- MAIN APP ----
+        function App() {
+            const { user, authReady } = useApp();
+            const [showWelcome, setShowWelcome] = useState(true);
+            const { toggleFullscreen } = useFullscreen();
+
+            const [view, setView] = useState('dashboard');
+            const [currentRoomId, setCurrentRoomId] = useState(null);
+            const [showCreateModal, setShowCreateModal] = useState(false);
+            const [showJoinModal, setShowJoinModal] = useState(false);
+
+            const handleEnter = () => {
+                // Request fullscreen
+                toggleFullscreen();
+                // Proceed to main app
+                setShowWelcome(false);
+            };
+
+            // ----- Back button handling -----
+            useEffect(() => {
+                if (!showWelcome) {
+                    // only manage history after welcome
+                    if (view === 'chat') {
+                        window.history.pushState({ view: 'chat' }, '');
+                    } else {
+                        window.history.replaceState({ view: 'dashboard' }, '');
+                    }
+
+                    const handlePopState = (event) => {
+                        if (view === 'chat') {
+                            setView('dashboard');
+                            setCurrentRoomId(null);
+                            window.history.pushState({ view: 'dashboard' }, '');
+                        } else {
+                            window.history.pushState({ view: 'dashboard' }, '');
+                        }
+                    };
+
+                    window.addEventListener('popstate', handlePopState);
+                    return () => window.removeEventListener('popstate', handlePopState);
+                }
+            }, [view, showWelcome]);
+
+            const handleEnterRoom = (roomId) => {
+                setCurrentRoomId(roomId);
+                setView('chat');
+                window.history.pushState({ view: 'chat' }, '');
+            };
+
+            const handleBack = () => {
+                setView('dashboard');
+                setCurrentRoomId(null);
+                window.history.replaceState({ view: 'dashboard' }, '');
+            };
+
+            const handleRoomCreated = (roomId) => {
+                setShowCreateModal(false);
+                handleEnterRoom(roomId);
+            };
+
+            const handleRoomJoined = (roomId) => {
+                setShowJoinModal(false);
+                handleEnterRoom(roomId);
+            };
+
+            const handleLogout = async () => {
+                await auth.signOut();
+                window.history.replaceState({ view: 'login' }, '');
+            };
+
+            // Show welcome screen first
+            if (showWelcome) {
+                return <WelcomeScreen onEnter={handleEnter} />;
+            }
+
+            // After welcome, check auth
+            if (!authReady) {
+                return <div className="auth-container"><p style={{ color: '#4a6a5a' }}>loading…</p></div>;
+            }
+
+            if (!user) {
+                return <AuthScreen />;
+            }
+
+            return (
+                <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
+                    <div className="header">
+                        <div className="header-left">
+                            <span className="header-title">
+                                roomlynk
+                               
+                            </span>
+                            {view === 'chat' && (
+                                <span className="header-roomname">
+                                    {currentRoomId ? `#${currentRoomId}` : 'chat'}
+                                </span>
+                            )}
+                        </div>
+                        <div className="header-actions">
+                            {view === 'dashboard' ? (
+                                <>
+                                    <button className="btn btn-primary" onClick={() => setShowCreateModal(true)}>
+                                        + create
+                                    </button>
+                                    <button className="btn" onClick={() => setShowJoinModal(true)}>
+                                        ⟐ join
+                                    </button>
+                                    <button className="btn btn-sm" onClick={handleLogout} style={{ borderColor: '#4a3a3a' }}>
+                                        logout
+                                    </button>
+                                </>
+                            ) : (
+                                <>
+                                    <button className="btn btn-sm" onClick={handleBack}>
+                                        dashboard
+                                    </button>
+                                    <button className="btn btn-sm" onClick={handleLogout} style={{ borderColor: '#4a3a3a' }}>
+                                        logout
+                                    </button>
+                                </>
+                            )}
+                        </div>
+                    </div>
+
+                    {view === 'dashboard' ? (
+                        <Dashboard
+                            onEnterRoom={handleEnterRoom}
+                            onCreateRoom={() => setShowCreateModal(true)}
+                            onJoinRoom={() => setShowJoinModal(true)}
+                        />
+                    ) : (
+                        <ChatRoomView
+                            roomId={currentRoomId}
+                            onBack={handleBack}
+                        />
+                    )}
+
+                    {showCreateModal && (
+                        <CreateRoomModal
+                            onClose={() => setShowCreateModal(false)}
+                            onCreated={handleRoomCreated}
+                        />
+                    )}
+                    {showJoinModal && (
+                        <JoinRoomModal
+                            onClose={() => setShowJoinModal(false)}
+                            onJoined={handleRoomJoined}
+                        />
+                    )}
+                </div>
+            );
+        }
+
+        // ============================================================
+        //  7.  RENDER
+        // ============================================================
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(
+            <AppProvider>
+                <App />
+            </AppProvider>
+        );
+    </script>
+
+</body>
+</html>
